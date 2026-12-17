@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مساعد أعطال تويوتا | Assistant pannes Toyota</title>
+<meta name="claude:search" content="An offline troubleshooting assistant for Toyota vehicles. The user picks a model, generation and engine, then describes symptoms or taps them, enters an OBD-II code, or looks up a dashboard warning light, and gets likely faults with checks, fixes, severity and the French part names for the mechanic. Bilingual Arabic and French, steel grey with signal red, works without internet from a built-in database.">
+<meta name="theme-color" content="#16191c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#eef1f3,#1f2327);--ink:light-dark(#0d0f11,#eef1f3);--mute:light-dark(#475058,#a3adb5);--line:light-dark(#b6bec5,#323840);--red:#e8251a;--ok:light-dark(#1b7536,#4cc26f);--warn:light-dark(#9a5a00,#f0a73a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:0 16px 80px}
+h1{font-size:clamp(24px,6vw,36px);line-height:1.1;margin:0}
+h2{font-size:19px;line-height:1.3;margin:0 0 12px}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.card{background:var(--panel);border-radius:16px;padding:16px;margin-top:14px}
+.tip{font-size:14px;color:var(--mute)}
+.chip{min-height:44px;padding:6px 14px;border-radius:22px;border:1.5px solid var(--line);background:transparent;cursor:pointer;text-align:start;line-height:1.35}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding:12px 0 0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand small{display:block;font-size:12px;color:var(--mute);font-weight:400}
+.lang{display:inline-flex;border:1.5px solid var(--line);border-radius:22px;padding:3px;gap:2px;flex:none}
+.lang button{min-height:38px;padding:0 12px;border:0;border-radius:18px;background:transparent;cursor:pointer;font-weight:600;font-size:14px}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+.car{display:flex;align-items:center;gap:10px;margin-top:10px;width:100%;min-height:52px;padding:8px 14px;border-radius:14px;border:0;background:var(--ink);color:var(--panel);cursor:pointer;text-align:start}
+.car b{flex:1;font-size:15px;line-height:1.3}.car span{font-size:13px;opacity:.75;flex:none}
+.tabs{display:flex;gap:6px;margin-top:10px;position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0}
+bdi{unicode-bidi:isolate}.pick>bdi{white-space:nowrap}
+.tabs button{flex:1;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:transparent;font-weight:600;font-size:14px;cursor:pointer;padding:0 6px}
+.tabs button[aria-selected=true]{background:var(--red);border-color:var(--red);color:#fff}
+</style>
+<main>
+<div class="top">
+ <div class="row"><div class="brand"><h1 data-t="app"></h1><small data-t="disc"></small></div>
+ <div class="lang" role="group" aria-label="اللغة / Langue"><button type="button" data-l="ar" lang="ar">العربية</button><button type="button" data-l="fr" lang="fr">FR</button></div></div>
+ <button class="car" id="carBtn" type="button" hidden><b id="carName"></b><span data-t="change"></span></button>
+</div>
+ <div class="tabs" role="tablist" id="tabs" hidden>
+  <button role="tab" data-tab="diag" data-t="tDiag" aria-selected="true"></button>
+  <button role="tab" data-tab="code" data-t="tCode" aria-selected="false"></button>
+  <button role="tab" data-tab="lights" data-t="tLights" aria-selected="false"></button>
+ </div>
+
+<style>
+.steps{display:flex;gap:6px;margin-bottom:12px}.steps i{flex:1;height:5px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--red)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(160px,100%),1fr));gap:10px}
+.pick{min-height:64px;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;text-align:start;font-weight:600;line-height:1.35}
+.pick small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+.back{background:none;border:0;color:var(--mute);min-height:44px;cursor:pointer;padding:0;font-weight:600}
+</style>
+<section class="card" id="picker" hidden aria-labelledby="pkT">
+ <div class="steps"><i id="st1"></i><i id="st2"></i><i id="st3"></i></div>
+ <h2 id="pkT"></h2>
+ <div class="grid" id="pkList"></div>
+ <button class="back" id="pkBack" type="button" hidden data-t="back"></button>
+</section>
+
+<style>
+.search{display:flex;gap:8px}
+.search input{flex:1;min-height:50px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.lbl{font-weight:600;margin:14px 0 8px;display:flex;justify-content:space-between;align-items:center}
+.lbl button{background:none;border:0;color:var(--red);font-weight:600;cursor:pointer;min-height:44px;font-size:14px}
+.res{border-top:1px solid var(--line)}
+.res:first-child{border-top:0}
+.rh{display:flex;gap:10px;align-items:flex-start;width:100%;background:none;border:0;padding:14px 0;cursor:pointer;text-align:start}
+.rh b{flex:1;font-size:16px;line-height:1.4}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;margin-top:6px}
+.d0{background:var(--ok)}.d1{background:var(--warn)}.d2,.d3{background:var(--red)}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 10px;padding-inline-start:22px}
+.bd{font-size:12.5px;font-weight:600;padding:1px 9px;border-radius:10px;border:1.5px solid currentColor}
+.s0{color:var(--ok)}.s1{color:var(--warn)}.s2,.s3{color:var(--red)}.kn{color:var(--ink);background:var(--bg)}
+.body{padding:0 0 14px 0;padding-inline-start:22px}
+.body p{margin:0 0 8px}.body h3{font-size:15px;margin:12px 0 4px}.body ol,.body ul{margin:0;padding-inline-start:20px}.body li{margin-bottom:4px}
+.fr{font-size:14px;color:var(--mute);margin-top:10px}
+.codes{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.codes button{min-height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-family:ui-monospace,monospace;font-size:13px;cursor:pointer}
+.empty{color:var(--mute);padding:12px 0}
+.alert{background:var(--red);color:#fff;border-radius:12px;padding:10px 14px;font-weight:600;margin:0 0 10px}
+</style>
+<section id="vDiag" hidden>
+ <div class="card">
+  <h2 data-t="qDiag"></h2>
+  <div class="search"><input id="q" type="search" autocomplete="off" data-tp="qPh" enterkeyhint="search"></div>
+  <div class="lbl"><span data-t="symT"></span><button type="button" id="symMore"></button></div>
+  <div class="chips" id="syms"></div>
+  <div class="lbl"><span data-t="sysT"></span></div>
+  <div class="chips" id="systems"></div>
+ </div>
+ <div class="card"><h2 id="resT"></h2><div id="res"></div></div>
+</section>
+
+<section id="vCode" hidden>
+ <div class="card">
+  <h2 data-t="qCode"></h2>
+  <div class="search"><input id="code" type="search" autocomplete="off" inputmode="text" data-tp="codePh" maxlength="6" style="font-family:ui-monospace,monospace;text-transform:uppercase"></div>
+  <p class="tip" data-t="codeTip"></p>
+ </div>
+ <div class="card" id="codeOut"></div>
+</section>
+
+<section id="vLights" hidden>
+ <div class="card"><h2 data-t="qLights"></h2><p class="tip" data-t="lightsTip"></p><div id="lightList"></div></div>
+</section>
+
+<p class="tip" style="margin-top:18px" data-t="foot"></p>
+</main>
+
+<script src="data.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),D=window.TDB;
+const I={
+ar:{app:"مساعد أعطال تويوتا",disc:"قاعدة بيانات تعمل دون إنترنت · غير تابع لشركة Toyota",change:"تغيير",tDiag:"التشخيص",tCode:"رمز العطل",tLights:"لمبات التحذير",
+ pk1:"اختر الموديل",pk2:"اختر سنة الصنع (الجيل)",pk3:"اختر المحرك",unk:"لا أعرف المحرك",unkS:"سأعرض لك مشاكل كل محركات هذا الجيل",back:"رجوع",since:"منذ",
+ dsl:"ديزل",ptr:"بنزين",hyb:"هايبرد",turbo:"تيربو",
+ qDiag:"ما المشكلة؟",qPh:"اكتب ما تلاحظه، مثال: دخان أسود وضعف في الطلعات",symT:"أو اختر الأعراض",more:"المزيد",less:"أقل",sysT:"تصفح حسب النظام",
+ known:"المشاكل المعروفة في سيارتك",results:"الأسباب المحتملة",none:"لا توجد نتيجة مطابقة. جرّب كلمات أخرى أو اختر عرضاً.",
+ kn:"معروفة في هذا المحرك",diy:"يمكنك إصلاحها",mech:"تحتاج ميكانيكياً",sev:["خفيف","افحصه قريباً","عاجل","توقف عن القيادة"],
+ desc:"الوصف",checks:"ما تفحصه",fix:"الحل",forMech:"للميكانيكي:",codesT:"رموز مرتبطة:",match:"تطابق",
+ qCode:"أدخل رمز العطل (OBD-II)",codePh:"مثال: P0300",codeTip:"اقرأ الرمز بجهاز OBD-II رخيص يُركَّب تحت الطبلون. الرموز التي تبدأ بـ P1 خاصة بـ Toyota.",
+ codeNo:"هذا الرمز غير موجود في قاعدة البيانات بعد.",codeRel:"الأسباب المحتملة لهذا الرمز",codeList:"رموز شائعة",
+ qLights:"لمبات التحذير في الطبلون",lightsTip:"الأحمر يعني توقّف، والبرتقالي يعني افحص قريباً.",lRel:"الأسباب المحتملة",
+ stop:"توقف عن القيادة واطلب المساعدة.",
+ foot:"التشخيص إرشادي ولا يغني عن فحص الميكانيكي. لا تعمل تحت سيارة مرفوعة على الرافعة وحدها، ولا تفتح غطاء الرادياتير والمحرك ساخن."},
+fr:{app:"Assistant pannes Toyota",disc:"Base de données hors ligne · non affilié à Toyota",change:"Changer",tDiag:"Diagnostic",tCode:"Code défaut",tLights:"Voyants",
+ pk1:"Choisissez le modèle",pk2:"Choisissez l'année (génération)",pk3:"Choisissez le moteur",unk:"Je ne connais pas le moteur",unkS:"Je montrerai les problèmes de tous les moteurs de cette génération",back:"Retour",since:"depuis",
+ dsl:"Diesel",ptr:"Essence",hyb:"Hybride",turbo:"Turbo",
+ qDiag:"Quel est le problème ?",qPh:"Décrivez ce que vous constatez, ex. : fumée noire et manque de puissance en côte",symT:"ou choisissez les symptômes",more:"Plus",less:"Moins",sysT:"Parcourir par système",
+ known:"Problèmes connus de votre véhicule",results:"Causes probables",none:"Aucun résultat. Essayez d'autres mots ou choisissez un symptôme.",
+ kn:"Connu sur ce moteur",diy:"Réparable soi-même",mech:"Mécanicien nécessaire",sev:["Léger","À vérifier bientôt","Urgent","Arrêtez de rouler"],
+ desc:"Description",checks:"À vérifier",fix:"Solution",forMech:"Pour le mécanicien :",codesT:"Codes liés :",match:"Correspondance",
+ qCode:"Entrez le code défaut (OBD-II)",codePh:"Ex. : P0300",codeTip:"Lisez le code avec une petite valise OBD-II branchée sous le tableau de bord. Les codes P1 sont spécifiques Toyota.",
+ codeNo:"Ce code n'est pas encore dans la base.",codeRel:"Causes probables de ce code",codeList:"Codes fréquents",
+ qLights:"Voyants du tableau de bord",lightsTip:"Rouge : arrêtez-vous. Orange : à vérifier bientôt.",lRel:"Causes probables",
+ stop:"Arrêtez de rouler et demandez de l'aide.",
+ foot:"Diagnostic indicatif, il ne remplace pas un mécanicien. Ne travaillez jamais sous une voiture tenue seulement par le cric, n'ouvrez pas le radiateur moteur chaud."}};
+let lang=(()=>{try{const l=localStorage.getItem('t_lang');if(l==='ar'||l==='fr')return l}catch(e){}return /^fr/i.test(navigator.language||'')?'fr':'ar'})();
+const T=k=>I[lang][k],L=a=>Array.isArray(a)?a[lang==='fr'?1:0]:a,li=()=>lang==='fr'?1:0;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let st={car:null,tab:'diag',q:'',sy:[],sys:null,open:null,code:'',more:false,pk:{m:null,g:null}};
+try{const c=JSON.parse(localStorage.getItem('t_car')||'null');if(c)st.car=c}catch(e){}
+
+/* ---------- text normalisation & index ---------- */
+const STOP=new Set('في من على عند مع او أو و ثم لا ما هل هو هي ان أن الى إلى عن كل بعض جدا جداً شيء le la les de des du un une et en au aux à a est pas ne par pour sur avec quand dans il elle mon ma mes'.split(' '));
+function norm(s){return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي')}
+function toks(s){return norm(s).split(/[^a-z0-9\u0621-\u064a]+/).map(w=>w.replace(/^(وال|بال|فال|كال|لل|ال)(?=..)/,'')).filter(w=>w.length>1&&!STOP.has(w))}
+const IDX=D.problems.map(p=>{const sy=p.sy.map(s=>D.symptoms[s].join(' ')).join(' ');return{p,title:new Set(toks(p.t.join(' '))),all:new Set(toks([p.t.join(' '),p.d.join(' '),sy,p.p,(p.dtc||[]).join(' ')].join(' ')))}});
+const SYI=Object.entries(D.symptoms).map(([id,v])=>({id,w:new Set(toks(v.join(' ')))}));
+const hit=(set,w)=>{if(set.has(w))return true;if(w.length<4)return false;for(const x of set)if(x.length>3&&(x.startsWith(w)||w.startsWith(x)))return true;return false};
+
+/* ---------- vehicle applicability ---------- */
+function carEngines(){const c=st.car;if(!c)return[];if(c.e)return[c.e];const g=findGen(c.g);return g?g.e:[]}
+function findModel(id){return D.models.find(m=>m.id===id)}
+function findGen(id){for(const m of D.models){const g=m.g.find(x=>x.id===id);if(g)return g}return null}
+function applies(p){
+ const es=carEngines().map(e=>D.engines[e]),g=findGen(st.car&&st.car.g);
+ if(p.e)return carEngines().some(e=>p.e.includes(e));
+ if(p.g)return !!g&&p.g.includes(g.id);
+ if(!p.ap)return true;
+ const f=p.ap.split(','),ok=en=>f.every(x=>x==='d'?en.f==='d':x==='p'?en.f!=='d':x==='h'?en.f==='h':x==='cr'?en.cr:x==='ncr'?en.f==='d'&&!en.cr:x==='tb'?en.tb:x==='belt'?en.belt:x==='chain'?!en.belt:x==='dpf'?en.dpf:x==='w'?!!(g&&g.w):true);
+ return es.some(ok)}
+const known=p=>!!(p.e||p.g);
+
+/* ---------- ranking ---------- */
+function rank(){
+ const qt=toks(st.q),pool=D.problems.filter(p=>applies(p)&&(!st.sys||p.s===st.sys));
+ const auto=SYI.filter(s=>qt.some(w=>hit(s.w,w))).map(s=>s.id);
+ const sel=new Set([...st.sy]),autoS=new Set(auto.filter(a=>!sel.has(a)));
+ if(!qt.length&&!sel.size){return st.sys?pool.map(p=>({p,s:1})).sort((a,b)=>b.p.v-a.p.v||(+!!known(b.p))-(+!!known(a.p))):[]}
+ const out=[];for(const p of pool){const ix=IDX.find(x=>x.p===p);let s=0;
+  let m=0;p.sy.forEach(y=>{if(sel.has(y)){s+=4;m++}else if(autoS.has(y)){s+=2;m++}});
+  qt.forEach(w=>{if(hit(ix.title,w))s+=2;else if(hit(ix.all,w))s+=1});
+  if(s>0){s+=2*m/p.sy.length;if(known(p))s+=1;s*=(D.prior[p.id]||1);out.push({p,s})}}
+ return out.sort((a,b)=>b.s-a.s||b.p.v-a.p.v).slice(0,12)}
+
+/* ---------- render: picker ---------- */
+function renderPicker(){
+ const m=st.pk.m&&findModel(st.pk.m),g=st.pk.g&&findGen(st.pk.g),step=!m?1:!g?2:3;
+ ['st1','st2','st3'].forEach((s,i)=>$(s).className=i<step?'on':'');
+ $('pkT').textContent=T('pk'+step);$('pkBack').hidden=step===1&&!st.car;
+ if(step===1)$('pkList').innerHTML=D.models.map(x=>`<button class="pick" type="button" data-m="${x.id}">${esc(L(x.n))}<small>${T('since')} ${esc((x.g[0].n.match(/\d{4}/)||[''])[0])}</small></button>`).join('');
+ else if(step===2)$('pkList').innerHTML=m.g.map(x=>`<button class="pick" type="button" data-g="${x.id}"><bdi>${esc(x.n)}</bdi><small><bdi>${x.e.map(e=>esc(e)).join(' · ')}</bdi></small></button>`).join('');
+ else $('pkList').innerHTML=g.e.map(e=>{const en=D.engines[e];return `<button class="pick" type="button" data-e="${e}"><bdi>${esc(en.n)}</bdi><small>${T(en.f==='d'?'dsl':en.f==='h'?'hyb':'ptr')}${en.tb?' · '+T('turbo'):''}</small></button>`}).join('')+`<button class="pick" type="button" data-e=""><span>${T('unk')}</span><small>${T('unkS')}</small></button>`}
+$('pkList').addEventListener('click',e=>{const b=e.target.closest('.pick');if(!b)return;
+ if(b.dataset.m){st.pk.m=b.dataset.m;st.pk.g=null}
+ else if(b.dataset.g)st.pk.g=b.dataset.g;
+ else{st.car={m:st.pk.m,g:st.pk.g,e:b.dataset.e||null};try{localStorage.setItem('t_car',JSON.stringify(st.car))}catch(_){}st.pk={m:null,g:null};st.picking=false;st.sy=[];st.q='';st.sys=null;st.open=null;$('q').value=''}
+ render();window.scrollTo({top:0})});
+$('pkBack').addEventListener('click',()=>{if(st.pk.g)st.pk.g=null;else if(st.pk.m)st.pk.m=null;else if(st.car){st.picking=false}render()});
+$('carBtn').addEventListener('click',()=>{st.picking=true;st.pk={m:null,g:null};render()});
+function carLabel(){const c=st.car,m=findModel(c.m),g=findGen(c.g);return `${esc(L(m.n))} · <bdi>${esc(g.n)}</bdi>${c.e?' · <bdi>'+esc(D.engines[c.e].n)+'</bdi>':''}`}
+
+/* ---------- render: problem card ---------- */
+function card(p,score,max){
+ const open=st.open===p.id,k=known(p);
+ return `<div class="res"><button class="rh" type="button" data-p="${p.id}" aria-expanded="${open}"><span class="dot d${p.v}"></span><b>${esc(L(p.t))}</b></button>
+ <div class="badges"><span class="bd s${p.v}">${T('sev')[p.v]}</span>${k?`<span class="bd kn">${T('kn')}</span>`:''}<span class="bd ${p.diy?'s0':'s1'}">${T(p.diy?'diy':'mech')}</span></div>
+ ${open?`<div class="body">${p.v===3?`<div class="alert">${T('stop')}</div>`:''}<p>${esc(L(p.d))}</p><h3>${T('checks')}</h3><ol>${p.k.map(x=>`<li>${esc(L(x))}</li>`).join('')}</ol><h3>${T('fix')}</h3><ol>${p.f.map(x=>`<li>${esc(L(x))}</li>`).join('')}</ol><p class="fr">${T('forMech')} <span dir="ltr">${esc(p.p)}</span></p>${p.dtc?`<div class="codes"><span class="tip">${T('codesT')}</span>${p.dtc.map(c=>`<button type="button" data-c="${c}">${c}</button>`).join('')}</div>`:''}</div>`:''}</div>`}
+function toggleOpen(e){const b=e.target.closest('[data-p]');if(b){st.open=st.open===b.dataset.p?null:b.dataset.p;render();return}const c=e.target.closest('[data-c]');if(c){st.tab='code';st.code=c.dataset.c;$('code').value=st.code;render();window.scrollTo({top:0})}}
+['res','codeOut','lightList'].forEach(i=>$(i).addEventListener('click',toggleOpen));
+
+/* ---------- render: diagnosis ---------- */
+const TOP=['nostart','power','blacksmoke','whitesmoke','overheat','shake','cel','oilleak','knock','squeal','acwarm','fwd','softpedal','horn','stall','fuel'];
+function renderDiag(){
+ const ids=st.more?Object.keys(D.symptoms):TOP;
+ $('syms').innerHTML=ids.map(s=>`<button type="button" class="chip" data-s="${s}" aria-pressed="${st.sy.includes(s)}">${esc(L(D.symptoms[s]))}</button>`).join('');
+ $('symMore').textContent=T(st.more?'less':'more');
+ const used=new Set(D.problems.filter(applies).map(p=>p.s));
+ $('systems').innerHTML=Object.entries(D.systems).filter(([k])=>used.has(k)).map(([k,v])=>`<button type="button" class="chip" data-y="${k}" aria-pressed="${st.sys===k}">${esc(L(v))}</button>`).join('');
+ const r=rank();
+ if(!r.length&&!st.q.trim()&&!st.sy.length&&!st.sys){const ks=D.problems.filter(p=>known(p)&&applies(p));$('resT').textContent=T('known');$('res').innerHTML=ks.length?ks.map(p=>card(p)).join(''):`<p class="empty">${T('none')}</p>`;return}
+ $('resT').textContent=T('results');$('res').innerHTML=r.length?r.map(x=>card(x.p)).join(''):`<p class="empty">${T('none')}</p>`}
+$('syms').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;const s=b.dataset.s;st.sy=st.sy.includes(s)?st.sy.filter(x=>x!==s):[...st.sy,s];st.open=null;render()});
+$('symMore').addEventListener('click',()=>{st.more=!st.more;render()});
+$('systems').addEventListener('click',e=>{const b=e.target.closest('[data-y]');if(!b)return;st.sys=st.sys===b.dataset.y?null:b.dataset.y;st.open=null;render()});
+let qt;$('q').addEventListener('input',()=>{clearTimeout(qt);qt=setTimeout(()=>{st.q=$('q').value;st.open=null;render()},180)});
+
+/* ---------- render: codes ---------- */
+function renderCode(){
+ const c=st.code.trim().toUpperCase().replace(/\s/g,'');const d=D.dtc[c];
+ if(!c){$('codeOut').innerHTML=`<h2>${T('codeList')}</h2><div class="codes">${Object.keys(D.dtc).map(x=>`<button type="button" data-c="${x}">${x}</button>`).join('')}</div>`;return}
+ if(!d){const near=Object.keys(D.dtc).filter(x=>x.startsWith(c)).slice(0,24);$('codeOut').innerHTML=near.length?`<div class="codes">${near.map(x=>`<button type="button" data-c="${x}">${x}</button>`).join('')}</div>`:`<p class="empty">${T('codeNo')}</p>`;return}
+ const rel=d[3].map(id=>D.problems.find(p=>p.id===id)).filter(Boolean),ap=rel.filter(applies),list=ap.length?ap:rel;
+ $('codeOut').innerHTML=`<h2 dir="ltr" style="font-family:ui-monospace,monospace;text-align:start">${esc(c)}</h2><p style="margin:0 0 8px;font-weight:600">${esc(d[li()])}</p><span class="bd s${d[2]}">${T('sev')[d[2]]}</span><h2 style="margin-top:16px">${T('codeRel')}</h2>${list.map(p=>card(p)).join('')}`}
+$('code').addEventListener('input',()=>{st.code=$('code').value;st.open=null;renderCode()});
+
+/* ---------- render: lights ---------- */
+function renderLights(){
+ $('lightList').innerHTML=D.lights.map(l=>{const open=st.open==='L_'+l[0];const rel=l[7].map(id=>D.problems.find(p=>p.id===id)).filter(p=>p&&applies(p));
+  return `<div class="res"><button class="rh" type="button" data-p="L_${l[0]}" aria-expanded="${open}"><span class="dot ${l[1]==='r'?'d3':l[1]==='a'?'d1':'d0'}"></span><b>${esc(l[2+li()])}</b></button>${open?`<div class="body"><p>${esc(l[4+li()])}</p>${rel.length?`<h3>${T('lRel')}</h3>`+rel.map(p=>card(p)).join(''):''}</div>`:''}</div>`}).join('')}
+
+/* ---------- main render ---------- */
+function render(){
+ const de=document.documentElement;de.lang=lang;de.dir=lang==='ar'?'rtl':'ltr';document.title=T('app');
+ document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T(e.dataset.t));
+ document.querySelectorAll('[data-tp]').forEach(e=>e.placeholder=T(e.dataset.tp));
+ document.querySelectorAll('.lang button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.l===lang)));
+ const picking=!st.car||st.picking===true;
+ $('picker').hidden=!picking;$('carBtn').hidden=picking||!st.car;$('tabs').hidden=picking;
+ if(picking){renderPicker();['vDiag','vCode','vLights'].forEach(v=>$(v).hidden=true);return}
+ $('carName').innerHTML=carLabel();
+ document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.tab===st.tab)));
+ $('vDiag').hidden=st.tab!=='diag';$('vCode').hidden=st.tab!=='code';$('vLights').hidden=st.tab!=='lights';
+ if(st.tab==='diag')renderDiag();else if(st.tab==='code')renderCode();else renderLights()}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;st.tab=b.dataset.tab;st.open=null;render()});
+document.querySelector('.lang').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.l===lang)return;lang=b.dataset.l;try{localStorage.setItem('t_lang',lang)}catch(_){}render()});
+
+/* ---------- state across reloads ---------- */
+function start(d){if(d&&d.tab){st=Object.assign(st,d);}$('q').value=st.q||'';$('code').value=st.code||'';render()}
+window.claude?.hot?.snapshot(()=>st);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+if('serviceWorker' in navigator&&location.protocol==='https:'&&window.self===window.top){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+}
+</script>
+</body>
+</html>
